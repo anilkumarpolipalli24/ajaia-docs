@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ajaia Docs — Collaborative Document Editor</title>
+<meta name="description" content="Lightweight collaborative document editor: create, format, upload, share and autosave documents.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6fb;color:#172033}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;background:#fff;border-bottom:1px solid #e3e8f2;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px}
+h1.app{font-size:19px;margin:0}.sub{font-size:12px;color:#64748b}
+.spacer{flex:1}button,select,input{font:inherit}
+.btn{background:#2563eb;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;font-weight:600}
+.btn:hover{background:#1d4ed8}.btn.ghost{background:#eef2ff;color:#1e40af}.btn.danger{background:#fee2e2;color:#991b1b}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+select,input[type=search],input[type=email]{padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}
+.badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#e0e7ff;color:#3730a3;text-transform:capitalize}
+.badge.viewer{background:#fef3c7;color:#92400e}.badge.owner{background:#dcfce7;color:#166534}
+.layout{display:grid;grid-template-columns:330px 1fr;min-height:calc(100vh - 63px)}
+aside{padding:18px;border-right:1px solid #e3e8f2;background:#fbfcff}
+aside h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin:20px 0 8px}
+.card{background:#fff;border:1px solid #e3e8f2;border-radius:12px;padding:12px 14px;margin-bottom:9px;cursor:pointer}
+.card:hover{border-color:#93c5fd}.card.active{border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe}
+.card b{display:block;font-size:14px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:12px;color:#64748b;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+main{padding:22px;display:flex;flex-direction:column;align-items:center}
+.paper{background:#fff;width:min(860px,100%);border:1px solid #e3e8f2;border-radius:14px;box-shadow:0 10px 30px rgba(15,23,42,.06);overflow:hidden}
+.titlebar{padding:16px 22px 8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#title{flex:1;min-width:200px;font-size:22px;font-weight:700;border:0;outline:0;padding:4px}
+#title:focus{border-bottom:2px solid #2563eb}
+.toolbar{display:flex;gap:5px;flex-wrap:wrap;padding:9px 16px;border-top:1px solid #eef2f7;border-bottom:1px solid #eef2f7;background:#fbfcff}
+.toolbar button{min-width:36px;height:34px;border:1px solid transparent;background:transparent;border-radius:8px;cursor:pointer;padding:0 9px}
+.toolbar button:hover{background:#e0e7ff}.toolbar button:disabled{opacity:.4;cursor:not-allowed}
+#editor{min-height:52vh;padding:26px 34px;outline:0;line-height:1.65;font-size:16px}
+#editor h1{font-size:30px}#editor h2{font-size:23px}#editor h3{font-size:19px}
+.statusbar{display:flex;gap:14px;flex-wrap:wrap;padding:10px 18px;border-top:1px solid #eef2f7;color:#64748b;font-size:12.5px}
+.sharebox{display:none;width:min(860px,100%);background:#fff;border:1px solid #e3e8f2;border-radius:14px;padding:16px 20px;margin-top:14px}
+.sharebox.open{display:block}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.shareitem{display:flex;gap:9px;align-items:center;padding:8px 0;border-top:1px solid #f1f5f9;font-size:14px}
+.empty{color:#94a3b8;font-size:13.5px;padding:6px 2px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#172033;color:#fff;padding:11px 18px;border-radius:10px;display:none;max-width:90vw;z-index:9}
+.hint{font-size:12.5px;color:#64748b;margin-top:8px}
+@media(max-width:820px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid #e3e8f2}main{padding:12px}#editor{padding:20px}}
+</style></head><body>
+<header>
+  <div class="logo">A</div>
+  <div><h1 class="app">Ajaia Docs</h1><div class="sub" id="modeLabel">Collaborative document editor</div></div>
+  <div class="spacer"></div>
+  <label class="sub">Acting as <select id="userSelect" aria-label="Switch user"></select></label>
+  <button class="btn ghost" id="uploadBtn">⬆ Upload .txt / .md</button>
+  <input type="file" id="fileInput" accept=".txt,.md" hidden>
+  <button class="btn" id="newBtn">+ New document</button>
+</header>
+<div class="layout">
+  <aside>
+    <input type="search" id="search" placeholder="Search documents…" style="width:100%">
+    <h2>Owned by me</h2><div id="ownedList"></div>
+    <h2>Shared with me</h2><div id="sharedList"></div>
+    <p class="hint">Seeded users: anil@ajaia.demo · priya@ajaia.demo · rahul@ajaia.demo<br>
+    Share a document, then switch user above to verify access.</p>
+  </aside>
+  <main>
+    <div class="paper">
+      <div class="titlebar">
+        <input id="title" aria-label="Document title" placeholder="Untitled document">
+        <span class="badge" id="roleBadge"></span>
+        <button class="btn ghost" id="shareBtn">Share</button>
+        <button class="btn ghost" id="exportBtn">Export .md</button>
+        <button class="btn danger" id="deleteBtn">Delete</button>
+      </div>
+      <div class="toolbar" id="toolbar">
+        <button data-cmd="undo" title="Undo">↩</button><button data-cmd="redo" title="Redo">↪</button>
+        <button data-block="H1"><b>H1</b></button><button data-block="H2"><b>H2</b></button><button data-block="P">Text</button>
+        <button data-cmd="bold" title="Bold"><b>B</b></button>
+        <button data-cmd="italic" title="Italic"><i>I</i></button>
+        <button data-cmd="underline" title="Underline"><u>U</u></button>
+        <button data-cmd="insertUnorderedList" title="Bulleted list">• List</button>
+        <button data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+        <button data-cmd="removeFormat" title="Clear formatting">Clear</button>
+      </div>
+      <div id="editor" contenteditable="true" aria-label="Document editor"></div>
+      <div class="statusbar"><span id="saveStatus">Saved</span><span id="wordCount"></span><span id="ownerInfo"></span></div>
+    </div>
+    <section class="sharebox" id="shareBox">
+      <h3 style="margin:0 0 6px">Share this document</h3>
+      <p class="hint" style="margin:0 0 12px">Only the owner can share. Editors can change content; viewers are read-only.</p>
+      <div class="row">
+        <input type="email" id="shareEmail" placeholder="priya@ajaia.demo" style="flex:1;min-width:210px">
+        <select id="shareRole"><option value="editor">Editor</option><option value="viewer">Viewer</option></select>
+        <button class="btn" id="doShareBtn">Grant access</button>
+      </div>
+      <div id="shareList"></div>
+    </section>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id);
+let mode='server', users=[], docs=[], current=null, currentUser=null, saveTimer=null;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',3400);}
+
+/* ---------- local fallback (static hosting: same rules, localStorage) ---------- */
+function seedLocal(){const now=new Date().toISOString();return{users:[
+ {id:'u_anil',name:'Anil Polipalli',email:'anil@ajaia.demo'},
+ {id:'u_priya',name:'Priya Sharma',email:'priya@ajaia.demo'},
+ {id:'u_rahul',name:'Rahul Verma',email:'rahul@ajaia.demo'}],
+ documents:[
+  {id:'doc_welcome',title:'Welcome to Ajaia Docs',ownerId:'u_anil',shares:[{userId:'u_priya',role:'editor'}],createdAt:now,updatedAt:now,
+   content:'<h1>Welcome to Ajaia Docs</h1><p>This is a <strong>lightweight collaborative editor</strong> built for the Ajaia AI-Native assignment.</p><p>Try <em>bold, italic, underline</em>, headings and lists from the toolbar. Changes autosave.</p><ul><li>Create a document</li><li>Upload a .txt or .md file</li><li>Share with priya@ajaia.demo, then switch user (top right) to see it under “Shared with me”</li></ul>'},
+  {id:'doc_notes',title:'Product notes (shared with Anil)',ownerId:'u_priya',shares:[{userId:'u_anil',role:'viewer'}],createdAt:now,updatedAt:now,
+   content:'<h2>Product notes</h2><p>Priya owns this document and shared it with Anil as a <strong>viewer</strong>, so Anil can read but not edit it.</p>'}]};}
+function localDb(){try{return JSON.parse(localStorage.getItem('ajaia-docs-v1'))||seedLocal();}catch{return seedLocal();}}
+function saveLocal(db){localStorage.setItem('ajaia-docs-v1',JSON.stringify(db));}
+const roleOf=(d,u)=>d.ownerId===u?'owner':(d.shares.find(s=>s.userId===u)||{}).role||null;
+function decorate(db,d,u){const o=db.users.find(x=>x.id===d.ownerId)||{};return{...d,ownerName:o.name,ownerEmail:o.email,myRole:roleOf(d,u),
+ shares:d.shares.map(s=>{const x=db.users.find(y=>y.id===s.userId)||{};return{...s,name:x.name,email:x.email};})};}
+function mdToHtml(md){const inl=s=>esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*]+)\*/g,'$1<em>$2</em>');
+ const out=[];let list=null;const close=()=>{if(list){out.push('</'+list+'>');list=null;}};
+ for(const raw of md.replace(/\r\n/g,'\n').split('\n')){const l=raw.trim();let m;
+  if(!l){close();continue;}
+  if(m=l.match(/^(#{1,3})\s+(.*)$/)){close();out.push(`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`);}
+  else if(m=l.match(/^[-*]\s+(.*)$/)){if(list!=='ul'){close();out.push('<ul>');list='ul';}out.push(`<li>${inl(m[1])}</li>`);}
+  else if(m=l.match(/^\d+[.)]\s+(.*)$/)){if(list!=='ol'){close();out.push('<ol>');list='ol';}out.push(`<li>${inl(m[1])}</li>`);}
+  else{close();out.push(`<p>${inl(l)}</p>`);}}
+ close();return out.join('\n');}
+
+/* ---------- data layer ---------- */
+async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Request failed');return j;}
+const store={
+ async users(){if(mode==='server')return(await api('/api/users')).users;const db=localDb();saveLocal(db);return db.users;},
+ async list(u){if(mode==='server')return(await api('/api/docs?userId='+u)).documents;
+   const db=localDb();return db.documents.filter(d=>roleOf(d,u)).map(d=>decorate(db,d,u)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));},
+ async create(u,title,content){if(mode==='server')return(await api('/api/docs',{method:'POST',body:JSON.stringify({userId:u,title,content})})).document;
+   const db=localDb(),now=new Date().toISOString();
+   const d={id:'doc_'+Math.random().toString(16).slice(2,10),title,ownerId:u,content,shares:[],createdAt:now,updatedAt:now};
+   db.documents.unshift(d);saveLocal(db);return decorate(db,d,u);},
+ async update(u,id,patch){if(mode==='server')return(await api('/api/docs/'+id,{method:'PUT',body:JSON.stringify({userId:u,...patch})})).document;
+   const db=localDb(),d=db.documents.find(x=>x.id===id);
+   if(!['owner','editor'].includes(roleOf(d,u)))throw new Error('Viewers cannot edit this document.');
+   Object.assign(d,patch,{updatedAt:new Date().toISOString()});saveLocal(db);return decorate(db,d,u);},
+ async remove(u,id){if(mode==='server')return api('/api/docs/'+id,{method:'DELETE',body:JSON.stringify({userId:u})});
+   const db=localDb(),d=db.documents.find(x=>x.id===id);
+   if(roleOf(d,u)!=='owner')throw new Error('Only the owner can delete this document.');
+   db.documents=db.documents.filter(x=>x.id!==id);saveLocal(db);},
+ async share(u,id,email,role){if(mode==='server')return(await api(`/api/docs/${id}/share`,{method:'POST',body:JSON.stringify({userId:u,email,role})})).document;
+   const db=localDb(),d=db.documents.find(x=>x.id===id);
+   if(roleOf(d,u)!=='owner')throw new Error('Only the owner can share this document.');
+   const t=db.users.find(x=>x.email===email.trim().toLowerCase());
+   if(!t)throw new Error('No seeded user with that email. Try priya@ajaia.demo or rahul@ajaia.demo.');
+   if(t.id===d.ownerId)throw new Error('That user already owns this document.');
+   const ex=d.shares.find(s=>s.userId===t.id);if(ex)ex.role=role;else d.shares.push({userId:t.id,role});
+   d.updatedAt=new Date().toISOString();saveLocal(db);return decorate(db,d,u);},
+ async unshare(u,id,target){if(mode==='server')return(await api(`/api/docs/${id}/unshare`,{method:'POST',body:JSON.stringify({userId:u,targetUserId:target})})).document;
+   const db=localDb(),d=db.documents.find(x=>x.id===id);
+   if(roleOf(d,u)!=='owner')throw new Error('Only the owner can change sharing.');
+   d.shares=d.shares.filter(s=>s.userId!==target);saveLocal(db);return decorate(db,d,u);},
+ async upload(u,filename,text){if(mode==='server')return(await api('/api/upload',{method:'POST',body:JSON.stringify({userId:u,filename,text})})).document;
+   const content=/\.md$/i.test(filename)?mdToHtml(text):text.split(/\n\s*\n/).map(p=>'<p>'+esc(p).replace(/\n/g,'<br>')+'</p>').join('');
+   return this.create(u,filename.replace(/\.(txt|md)$/i,'')||'Imported document',content);}
+};
+
+/* ---------- UI ---------- */
+function renderLists(){
+ const q=$('search').value.toLowerCase();
+ const show=(el,list,empty)=>{el.innerHTML=list.length?list.map(d=>
+   `<div class="card ${current&&d.id===current.id?'active':''}" data-id="${d.id}"><b>${esc(d.title)}</b>
+    <div class="meta"><span class="badge ${d.myRole}">${d.myRole}</span><span>${esc(d.ownerName||'')}</span>
+    <span>${new Date(d.updatedAt).toLocaleDateString()}</span></div></div>`).join('')
+   :`<div class="empty">${empty}</div>`;
+  el.querySelectorAll('.card').forEach(c=>c.onclick=()=>openDoc(c.dataset.id));};
+ const visible=docs.filter(d=>d.title.toLowerCase().includes(q));
+ show($('ownedList'),visible.filter(d=>d.myRole==='owner'),'No documents yet — create one.');
+ show($('sharedList'),visible.filter(d=>d.myRole!=='owner'),'Nothing shared with you yet.');
+}
+function renderShare(){
+ const box=$('shareList');
+ const items=[`<div class="shareitem"><b>${esc(current.ownerName)}</b><span class="sub">${esc(current.ownerEmail)}</span><span class="badge owner">owner</span></div>`]
+  .concat(current.shares.map(s=>`<div class="shareitem"><b>${esc(s.name)}</b><span class="sub">${esc(s.email)}</span>
+    <span class="badge ${s.role}">${s.role}</span><span class="spacer"></span>
+    ${current.myRole==='owner'?`<button class="btn danger" data-unshare="${s.userId}">Remove</button>`:''}</div>`));
+ box.innerHTML=items.join('');
+ box.querySelectorAll('[data-unshare]').forEach(b=>b.onclick=async()=>{
+   try{current=await store.unshare(currentUser,current.id,b.dataset.unshare);await refresh(false);renderShare();toast('Access removed.');}
+   catch(e){toast(e.message);}});
+}
+function openDoc(id){
+ current=docs.find(d=>d.id===id);if(!current)return;
+ const editable=['owner','editor'].includes(current.myRole);
+ $('title').value=current.title;$('title').readOnly=!editable;
+ $('editor').innerHTML=current.content;$('editor').contentEditable=editable;
+ document.querySelectorAll('#toolbar button').forEach(b=>b.disabled=!editable);
+ $('roleBadge').textContent=current.myRole;$('roleBadge').className='badge '+current.myRole;
+ $('ownerInfo').textContent='Owner: '+current.ownerName+' ('+current.ownerEmail+')';
+ $('shareBtn').disabled=current.myRole!=='owner';
+ $('deleteBtn').disabled=current.myRole!=='owner';
+ $('saveStatus').textContent=editable?'Saved':'Read-only — you are a viewer';
+ updateWords();renderLists();renderShare();
+}
+function updateWords(){const n=$('editor').innerText.trim().split(/\s+/).filter(Boolean).length;
+ $('wordCount').textContent=n+' words';}
+async function refresh(openFirst=true){
+ docs=await store.list(currentUser);
+ if(openFirst||!current||!docs.find(d=>d.id===current.id)){
+   if(docs.length)openDoc(docs[0].id);else{current=null;$('editor').innerHTML='<p>Create your first document.</p>';renderLists();}
+ }else{const fresh=docs.find(d=>d.id===current.id);const keepTitle=document.activeElement===$('title');
+   current=fresh;renderLists();renderShare();}
+}
+function scheduleSave(){
+ if(!current||!['owner','editor'].includes(current.myRole))return;
+ $('saveStatus').textContent='Saving…';clearTimeout(saveTimer);
+ saveTimer=setTimeout(async()=>{
+  try{const title=$('title').value.trim()||'Untitled document';
+   current=await store.update(currentUser,current.id,{title,content:$('editor').innerHTML});
+   $('saveStatus').textContent='Saved '+new Date().toLocaleTimeString();
+   docs=await store.list(currentUser);renderLists();
+  }catch(e){$('saveStatus').textContent='Save failed';toast(e.message);}
+ },700);
+}
+document.querySelectorAll('#toolbar button').forEach(b=>b.onmousedown=e=>{
+ e.preventDefault();if(b.disabled)return;
+ if(b.dataset.cmd)document.execCommand(b.dataset.cmd,false,null);
+ if(b.dataset.block)document.execCommand('formatBlock',false,b.dataset.block);
+ $('editor').focus();scheduleSave();});
+$('editor').addEventListener('input',()=>{updateWords();scheduleSave();});
+$('title').addEventListener('input',scheduleSave);
+$('search').addEventListener('input',renderLists);
+$('newBtn').onclick=async()=>{try{const d=await store.create(currentUser,'Untitled document','<h1>Untitled document</h1><p>Start writing…</p>');
+ docs=await store.list(currentUser);openDoc(d.id);$('title').select();toast('Document created.');}catch(e){toast(e.message);}};
+$('uploadBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(!/\.(txt|md)$/i.test(f.name))return toast('Only .txt and .md files are supported.');
+ if(f.size>1024*1024)return toast('File is larger than 1 MB.');
+ try{const text=await f.text();if(!text.trim())return toast('That file is empty.');
+  const d=await store.upload(currentUser,f.name,text);
+  docs=await store.list(currentUser);openDoc(d.id);toast('Imported “'+f.name+'” as a new document.');
+ }catch(err){toast(err.message);}};
+$('shareBtn').onclick=()=>$('shareBox').classList.toggle('open');
+$('doShareBtn').onclick=async()=>{const email=$('shareEmail').value.trim();
+ if(!email)return toast('Enter an email to share with.');
+ try{current=await store.share(currentUser,current.id,email,$('shareRole').value);
+  $('shareEmail').value='';await refresh(false);renderShare();
+  toast('Shared with '+email+'. Switch user (top right) to verify.');}
+ catch(e){toast(e.message);}};
+$('deleteBtn').onclick=async()=>{if(!confirm('Delete “'+current.title+'” permanently?'))return;
+ try{await store.remove(currentUser,current.id);current=null;await refresh(true);toast('Document deleted.');}
+ catch(e){toast(e.message);}};
+$('exportBtn').onclick=()=>{const tmp=document.createElement('div');tmp.innerHTML=current.content;
+ tmp.querySelectorAll('h1,h2,h3').forEach(h=>h.textContent='#'.repeat(+h.tagName[1])+' '+h.textContent);
+ tmp.querySelectorAll('li').forEach(li=>li.textContent='- '+li.textContent);
+ const blob=new Blob(['# '+current.title+'\n\n'+tmp.innerText],{type:'text/markdown'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download=current.title.replace(/[^\w -]/g,'')+'.md';a.click();URL.revokeObjectURL(a.href);};
+$('userSelect').onchange=async e=>{currentUser=e.target.value;current=null;$('shareBox').classList.remove('open');
+ await refresh(true);toast('Now acting as '+users.find(u=>u.id===currentUser).name);};
+
+(async()=>{
+ try{const r=await fetch('/api/users');if(!r.ok)throw 0;mode='server';}
+ catch{mode='local';}
+ $('modeLabel').textContent=mode==='server'
+  ?'Collaborative editor · saved on server (JSON store)'
+  :'Collaborative editor · live demo, saved in this browser';
+ users=await store.users();
+ $('userSelect').innerHTML=users.map(u=>`<option value="${u.id}">${esc(u.name)} (${esc(u.email)})</option>`).join('');
+ currentUser=users[0].id;await refresh(true);
+})();
+</script></body></html>
