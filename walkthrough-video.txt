@@ -1,2 +1,3 @@
-Walkthrough video: TO BE ADDED after recording (see VIDEO_SCRIPT.md)
+Walkthrough video: https://www.loom.com/share/864559dda3974b878c8daf1c740f8b2c
 Live product: https://anilkumarpolipalli24.github.io/ajaia-docs/
+Source code: https://github.com/anilkumarpolipalli24/ajaia-docs
